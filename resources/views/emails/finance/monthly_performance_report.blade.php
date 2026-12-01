@@ -9,6 +9,9 @@
 <body style="margin:0;padding:0;background:#EAEEF2;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;color:#1a1f2e;-webkit-font-smoothing:antialiased;">
 
 @php
+    // TEMP (Dec 2026): deposits-only. Flip to true to bring the loans sections back.
+    $showLoans = false;
+
     $dep   = $report['deposits'];
     $loans = $report['loans'];
     $depP  = $dep['periods'];
@@ -55,7 +58,7 @@
         ['product' => 'deposits', 'label' => 'Deposits Month Δ', 'kind' => 'movement', 'value' => $depTotal['month_mv'] ?? 0, 'sub' => $pct($depTotal['month_mv'] ?? 0, $depTotal['balance'] ?? 0) ?: 'from ' . $fmtDate($depP['month_start'])],
         ['product' => 'deposits', 'label' => 'Deposits YTD Δ',   'kind' => 'movement', 'value' => $depTotal['ytd_mv']   ?? 0, 'sub' => 'from ' . $fmtDate($depP['ytd_start'])],
     ];
-    if ($loanP) {
+    if ($showLoans && $loanP) {
         $kpis[] = ['product' => 'loans', 'label' => 'Total Loans',   'kind' => 'balance',  'value' => $loanTotal['balance']  ?? 0, 'sub' => 'as at ' . $fmtDate($loanP['month_end'])];
         $kpis[] = ['product' => 'loans', 'label' => 'Loans Month Δ', 'kind' => 'movement', 'value' => $loanTotal['month_mv'] ?? 0, 'sub' => $pct($loanTotal['month_mv'] ?? 0, $loanTotal['balance'] ?? 0) ?: 'from ' . $fmtDate($loanP['month_start'])];
     }
@@ -86,9 +89,9 @@
       <table width="100%" cellpadding="0" cellspacing="0" style="mso-table-lspace:0pt;mso-table-rspace:0pt;">
         <tr>
           <td style="vertical-align:top;">
-            <div style="font-size:26px;font-weight:900;color:#ffffff;letter-spacing:-0.6px;line-height:1.1;">{{ \Carbon\Carbon::createFromFormat('!Y-m', $report['month'])->format('F') }} Loans &amp; Deposits Performance</div>
+            <div style="font-size:26px;font-weight:900;color:#ffffff;letter-spacing:-0.6px;line-height:1.1;">{{ \Carbon\Carbon::createFromFormat('!Y-m', $report['month'])->format('F') }} {{ $showLoans ? 'Loans & Deposits' : 'Deposits' }} Performance</div>
             <div style="font-size:12px;font-weight:500;color:rgba(255,255,255,0.55);margin-top:5px;letter-spacing:0.2px;">
-              <span style="color:#93C5FD;">Deposits</span> &nbsp;·&nbsp; <span style="color:#86EFAC;">Loans</span> &nbsp;·&nbsp; Month-on-month by segment
+              <span style="color:#93C5FD;">Deposits</span> &nbsp;·&nbsp; @if ($showLoans)<span style="color:#86EFAC;">Loans</span> &nbsp;·&nbsp; @endif Month-on-month by segment
             </div>
           </td>
           <td style="vertical-align:top;text-align:right;white-space:nowrap;">
@@ -145,6 +148,7 @@
   ])
 
   {{-- ── Loans ──────────────────────── --}}
+  @if ($showLoans)
   <div style="margin-top:32px;">
     {!! $sectionLabel($themes['loans'], 'Loans by Segment', 'Performing book, KES equivalent') !!}
     @if ($loanP)
@@ -164,9 +168,11 @@
       </div>
     @endif
   </div>
+  @endif
 
   {{-- ── Top customer movers ──────────────────────── --}}
   @foreach (['deposits' => ['Deposits', $dep['top']], 'loans' => ['Loans', $loans['top']]] as $product => [$productLabel, $top])
+    @continue($product === 'loans' && !$showLoans)
     @php
       $t       = $themes[$product];
       $gainers = collect($top['gainers'] ?? [])->take(10);
@@ -209,9 +215,11 @@
     <strong style="color:#1F3A5F;font-weight:900;">Notes:</strong>
     Month Δ compares the last posted balance of {{ $report['label'] }} with the last posted balance of the previous month; MoM % is Month Δ over the opening balance.
     Deposits YTD Δ is measured from the last balance of the previous year, or the earliest balance held this year where there is no prior-year data (start date shown above).
+    @if ($showLoans)
     Loans are shown month-on-month only for now (the performing book: NORM/OAEM/SUBS/Watch).
+    @endif
     Deposits use the same exclusions as the weekly report (P50 and GL 216220001, with the usual exception CIFs).
-    Staff accounts and staff loans are excluded throughout.
+    Staff accounts{{ $showLoans ? ' and staff loans are' : ' are' }} excluded throughout.
     The Excel attachment carries the LCY/FCY deposit splits and the full top customer movers lists. Branch performance is sent as a separate email.
   </div>
 
@@ -227,7 +235,7 @@
             <span style="font-size:11px;color:#94A3B8;">
               <strong style="color:#334155;font-weight:800;font-size:12px;">Ecobank Kenya</strong>
               <span style="color:#CBD5E1;margin:0 6px;">·</span>
-              <span>Monthly Loans &amp; Deposits Performance</span>
+              <span>Monthly {{ $showLoans ? 'Loans & Deposits' : 'Deposits' }} Performance</span>
             </span>
           </td>
           <td style="vertical-align:middle;text-align:right;">
