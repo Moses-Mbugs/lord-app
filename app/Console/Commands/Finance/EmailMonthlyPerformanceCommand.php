@@ -62,11 +62,13 @@ class EmailMonthlyPerformanceCommand extends Command
             return self::FAILURE;
         }
 
-        $dep = $report['deposits']['periods'];
+        $dep  = $report['deposits']['periods'];
+        $loan = $report['loans']['periods'];
 
-        // TEMP (Dec 2026): deposits-only email — loans are still built but not sent.
         $this->line("  Deposits : {$dep['month_start']} → {$dep['month_end']} (YTD from {$dep['ytd_start']})");
-        $this->line('  Loans    : hidden (deposits-only for now)');
+        $this->line($loan
+            ? "  Loans    : {$loan['month_start']} → {$loan['month_end']}"
+            : "  Loans    : no loan snapshot for {$report['loans']['missing']} — section will be empty");
 
         Mail::to($to)->cc($cc)->send(new MonthlyPerformanceReportMail($report));
 

@@ -22,12 +22,10 @@ class MonthlyPerformanceReportMail extends Mailable
     {
         $binary = Excel::raw(new MonthlyPerformanceWorkbookExport($this->report), ExcelWriter::XLSX);
 
-        // TEMP (Dec 2026): deposits-only — loans hidden from email + Excel. The service still
-        // builds $report['loans']; restore the "Loans & Deposits" wording when loans come back.
-        return $this->subject("{$this->report['label']} Deposits Performance Report")
+        return $this->subject("{$this->report['label']} Loans & Deposits Performance Report")
             ->view('emails.finance.monthly_performance_report')
             ->with(['report' => $this->report])
-            ->attachData($binary, "Deposits_{$this->report['month']}.xlsx", [
+            ->attachData($binary, "Loans_and_Deposits_{$this->report['month']}.xlsx", [
                 'mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             ]);
     }

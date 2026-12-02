@@ -9,8 +9,8 @@
 <body style="margin:0;padding:0;background:#EAEEF2;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;color:#1a1f2e;-webkit-font-smoothing:antialiased;">
 
 @php
-    // TEMP (Dec 2026): deposits-only. Flip to true to bring the loans sections back.
-    $showLoans = false;
+    // Set to false to send a deposits-only version (hides every loans section).
+    $showLoans = true;
 
     $dep   = $report['deposits'];
     $loans = $report['loans'];
