@@ -323,9 +323,11 @@ return [
     // NTB mapping check — new accounts with missing/wrong RM or segment — reports:email-ntb-mapping
     'ntb_mapping' => [
         'to' => [
-            'mmuigai@ecobank.com',
+            'MWANJIRU@ecobank.com',
+            'BMuthini@ecobank.com',
         ],
         'cc' => [
+            'mmuigai@ecobank.com',
         ],
 
         // relationship_managers.segment is free text. Any RM segment containing one of these
