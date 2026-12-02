@@ -198,8 +198,8 @@ return [
             'FWAGURA@ecobank.com',
             'SKYALO@ecobank.com',
             'CABONDO@ecobank.com',
-            // '',
-            // '',
+            'rgichuhi@ecobank.com',
+            'bgitonga@ecobank.com',
             // '',
             // '',
             // '',
@@ -317,6 +317,30 @@ return [
         ],
         'cc' => [
             'mmuigai@ecobank.com',
+        ],
+    ],
+
+    // NTB mapping check — new accounts with missing/wrong RM or segment — reports:email-ntb-mapping
+    'ntb_mapping' => [
+        'to' => [
+            'mmuigai@ecobank.com',
+        ],
+        'cc' => [
+        ],
+
+        // relationship_managers.segment is free text. Any RM segment containing one of these
+        // words (case-insensitive) counts as that segment; exact CB / CM / CS also work.
+        // Anything else is reported as "RM has no recognised segment" and listed by --dry-run.
+        // ASSUMPTION: Premier / Advantage / Direct are Consumer tiers — confirm and adjust.
+        'rm_segment_keywords' => [
+            'CORP'      => 'CB',
+            'COMM'      => 'CM',
+            'COMERC'    => 'CM',
+            'SME'       => 'CM',
+            'CONS'      => 'CS',
+            'PREMIER'   => 'CS',
+            'ADVANTAGE' => 'CS',
+            'DIRECT'    => 'CS',
         ],
     ],
 
@@ -713,8 +737,8 @@ return [
             'FWAGURA@ecobank.com',
             'SKYALO@ecobank.com',
             'CABONDO@ecobank.com',
-            // '',
-            // '',
+            'rgichuhi@ecobank.com',
+            'bgitonga@ecobank.com',
             // '',
             // '',
             // '',

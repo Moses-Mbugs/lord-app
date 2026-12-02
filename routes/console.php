@@ -75,3 +75,10 @@ Artisan::command('inspire', function () {
         ->timezone('Africa/Nairobi')
         ->withoutOverlapping(120)
         ->appendOutputTo(storage_path('logs/weekly-branch-movers.log'));
+
+    // NTB mapping check — new accounts (last 7 days + MTD) with missing/wrong RM or segment (every Friday at 12:20)
+    Schedule::command('reports:email-ntb-mapping')
+        ->weeklyOn(5, '12:20')
+        ->timezone('Africa/Nairobi')
+        ->withoutOverlapping(60)
+        ->appendOutputTo(storage_path('logs/ntb-mapping.log'));
