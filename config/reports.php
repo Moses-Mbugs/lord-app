@@ -200,7 +200,7 @@ return [
             'CABONDO@ecobank.com',
             'rgichuhi@ecobank.com',
             'bgitonga@ecobank.com',
-            // '',
+            'JCHEGE@ecobank.com',
             // '',
             // '',
             // '',

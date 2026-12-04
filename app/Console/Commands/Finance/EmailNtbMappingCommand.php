@@ -77,6 +77,18 @@ class EmailNtbMappingCommand extends Command
         $this->printTotals($report);
         $this->newLine();
 
+        foreach (['week' => 'Branch compliance, last 7 days', 'mtd' => 'Branch compliance, MTD'] as $period => $title) {
+            $b = $report['branches'][$period];
+            $this->info($title);
+            $this->table(
+                ['Code', 'Branch', 'Opened', ...array_values(NtbMappingService::BRANCH_COLUMNS), 'With issues', '% Non-compliant'],
+                collect([...$b['rows'], $b['total']])->map(fn ($r) => [
+                    $r['code'], $r['name'], $r['opened'], ...array_values($r['counts']), $r['problems'],
+                    $r['pct'] === null ? '—' : $r['pct'] . '% (' . $r['band'] . ')',
+                ])->all()
+            );
+        }
+
         $this->table(
             ['Issue', 'Last 7 days', 'MTD'],
             collect(NtbMappingService::ISSUES)->map(fn ($label, $key) => [

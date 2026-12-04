@@ -31,6 +31,25 @@ final class NtbMappingService
         'account_mismatch' => 'Account segment differs from customer segment',
     ];
 
+    /**
+     * Columns of the branch compliance table (key => heading). 'other' counts accounts with any
+     * issue not listed separately (No CIF, RM has no recognised segment, MIS code not mapped,
+     * account segment differs). An account can appear in several columns, but it counts once
+     * towards 'problems' and the % non-compliant.
+     */
+    public const BRANCH_COLUMNS = [
+        'no_rm'       => 'No RM code',
+        'rm_unknown'  => 'RM code not in RM list',
+        'rm_mismatch' => 'RM segment differs from customer segment',
+        'no_mis'      => 'No MIS code',
+        'no_segment'  => 'No segment',
+        'other'       => 'Other',
+    ];
+
+    /** % non-compliant bands: below GREEN_BELOW is green, up to AMBER_UPTO is amber, above is red. */
+    public const GREEN_BELOW = 10;
+    public const AMBER_UPTO  = 30;
+
     public const SEGMENT_NAMES = [
         'CB' => 'Corporate',
         'CM' => 'Commercial',
@@ -43,6 +62,7 @@ final class NtbMappingService
      *     asOf: string, weekStart: string, mtdStart: string,
      *     totals: array{week: array{opened: int, problems: int}, mtd: array{opened: int, problems: int}},
      *     issueCounts: array{week: array<string, int>, mtd: array<string, int>},
+     *     branches: array{week: array{rows: array, total: array}, mtd: array{rows: array, total: array}},
      *     week: Collection, mtd: Collection,
      *     unrecognisedRmSegments: array<int, string>
      * }
@@ -106,9 +126,75 @@ final class NtbMappingService
                 'week' => $countIssues($weekProblems),
                 'mtd'  => $countIssues($mtdProblems),
             ],
+            'branches' => [
+                'week' => $this->byBranch($week),
+                'mtd'  => $this->byBranch($mtd),
+            ],
             'week' => $sort($weekProblems),
             'mtd'  => $sort($mtdProblems),
             'unrecognisedRmSegments' => array_keys($unrecognised),
+        ];
+    }
+
+    /** 'green' | 'amber' | 'red' for a % non-compliant (null when nothing was opened). */
+    public static function band(?float $pct): ?string
+    {
+        return match (true) {
+            $pct === null                => null,
+            $pct < self::GREEN_BELOW     => 'green',
+            $pct <= self::AMBER_UPTO     => 'amber',
+            default                      => 'red',
+        };
+    }
+
+    /**
+     * One row per branch for the accounts opened in a window, worst % first, plus a bank total.
+     *
+     * @return array{rows: array<int, array>, total: array}
+     */
+    private function byBranch(Collection $accounts): array
+    {
+        $listed = array_diff(array_keys(self::BRANCH_COLUMNS), ['other']);
+
+        $row = function (string $code, string $name, Collection $group) use ($listed): array {
+            $counts = array_fill_keys(array_keys(self::BRANCH_COLUMNS), 0);
+
+            foreach ($group as $a) {
+                foreach ($listed as $key) {
+                    if (in_array($key, $a->issues, true)) {
+                        $counts[$key]++;
+                    }
+                }
+                if (array_diff($a->issues, $listed) !== []) {
+                    $counts['other']++;
+                }
+            }
+
+            $opened   = $group->count();
+            $problems = $group->filter(fn ($a) => $a->issues !== [])->count();
+            $pct      = $opened > 0 ? round($problems / $opened * 100, 1) : null;
+
+            return [
+                'code'     => $code,
+                'name'     => $name,
+                'opened'   => $opened,
+                'counts'   => $counts,
+                'problems' => $problems,
+                'pct'      => $pct,
+                'band'     => self::band($pct),
+            ];
+        };
+
+        $rows = $accounts
+            ->groupBy(fn ($a) => BranchNames::code($a->branch))
+            ->map(fn (Collection $group, $code) => $row((string) $code, BranchNames::name((string) $code), $group))
+            ->sortBy([['pct', 'desc'], ['opened', 'desc'], ['code', 'asc']])
+            ->values()
+            ->all();
+
+        return [
+            'rows'  => $rows,
+            'total' => $row('ALL', 'Bank total', $accounts),
         ];
     }
 

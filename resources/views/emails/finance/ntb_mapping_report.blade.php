@@ -23,7 +23,6 @@
     $issueText = \App\Services\Reports\NtbMappingService::ISSUES;
 
     $t       = $report['totals'];
-    $counts  = $report['issueCounts'];
     $week    = $report['week'];
     $shown   = $week->take($topLimit);
     $pct     = fn ($p, $o) => $o > 0 ? round($p / $o * 100) . '%' : '—';
@@ -38,6 +37,24 @@
         ['label' => 'With problems, MTD', 'value' => number_format($t['mtd']['problems']), 'sub' => $pct($t['mtd']['problems'], $t['mtd']['opened']) . ' of accounts opened',
          'fg' => '#9a3412', 'bg' => '#FFF1E6', 'border' => '#FBC9A4'],
     ];
+
+    // Branch compliance tables: short headings for the email (Excel uses the full names).
+    $branchCols = [
+        'no_rm'       => 'No RM<br>code',
+        'rm_unknown'  => 'RM not in<br>RM list',
+        'rm_mismatch' => 'RM segment<br>≠ customer',
+        'no_mis'      => 'No MIS<br>code',
+        'no_segment'  => 'No<br>segment',
+        'other'       => 'Other',
+    ];
+    $bands = [
+        'green' => ['bg' => '#E3F4D0', 'fg' => '#3F6212'],
+        'amber' => ['bg' => '#FEF3C7', 'fg' => '#92400E'],
+        'red'   => ['bg' => '#FDE2E1', 'fg' => '#9F1239'],
+    ];
+    $pctText = fn ($p) => $p === null ? '—' : rtrim(rtrim(number_format($p, 1), '0'), '.') . '%';
+    $greenBelow = \App\Services\Reports\NtbMappingService::GREEN_BELOW;
+    $amberUpto  = \App\Services\Reports\NtbMappingService::AMBER_UPTO;
 
     $th = $font . 'padding:7px 8px; font-size:10.5px; text-transform:uppercase; letter-spacing:0.4px; color:#ffffff; background:#005B82; white-space:nowrap;';
     $td = $font . 'padding:6px 8px; font-size:12px; border-bottom:1px solid #EDEDED; vertical-align:top;';
@@ -84,26 +101,64 @@
                 </tr>
             </table>
 
-            {{-- ISSUE SUMMARY --}}
-            {!! $section('Problems by type', 'an account can have more than one') !!}
-            <table width="100%" cellpadding="0" cellspacing="0" style="width:100%; border-collapse:collapse; margin:0 0 20px;">
-                <tr>
-                    <th style="{{ $th }} text-align:left;">Issue</th>
-                    <th style="{{ $th }} text-align:right;">Last 7 days</th>
-                    <th style="{{ $th }} text-align:right;">MTD</th>
-                </tr>
-                @foreach ($issueText as $key => $label)
-                    @continue($counts['week'][$key] === 0 && $counts['mtd'][$key] === 0)
-                    <tr style="background:{{ $loop->even ? '#FAFAFA' : '#ffffff' }};">
-                        <td style="{{ $td }}">{{ $label }}</td>
-                        <td style="{{ $td }} text-align:right; font-size:13px; color:{{ $counts['week'][$key] > 0 ? '#9a3412' : '#979797' }};">{{ number_format($counts['week'][$key]) }}</td>
-                        <td style="{{ $td }} text-align:right; font-size:13px; color:{{ $counts['mtd'][$key] > 0 ? '#9a3412' : '#979797' }};">{{ number_format($counts['mtd'][$key]) }}</td>
-                    </tr>
-                @endforeach
-                @if ($t['mtd']['problems'] === 0 && $t['week']['problems'] === 0)
-                    <tr><td colspan="3" style="{{ $td }} color:#4a6a1a; background:#F4FAD4;">Every account opened in both periods is mapped correctly.</td></tr>
+            {{-- BRANCH COMPLIANCE (one table per window) --}}
+            @foreach ([
+                'week' => ['Branch compliance, last 7 days', $short($report['weekStart']) . ' – ' . $short($report['asOf'])],
+                'mtd'  => ['Branch compliance, MTD', 'from ' . $fmtDate($report['mtdStart'])],
+            ] as $period => [$title, $range])
+                @php $b = $report['branches'][$period]; @endphp
+
+                {!! $section($title, $range . ' · worst branch first · an account can fall under more than one issue') !!}
+
+                @if ($b['total']['opened'] === 0)
+                    <div style="{{ $font }} font-size:12.5px; color:#646464; padding:12px; margin:0 0 20px; background:#F5F5F5; border-radius:8px;">
+                        No accounts opened in this period.
+                    </div>
+                @else
+                    <table width="100%" cellpadding="0" cellspacing="0" style="width:100%; border-collapse:collapse; margin:0 0 {{ $loop->last ? 8 : 20 }}px;">
+                        <tr>
+                            <th style="{{ $th }} text-align:left;">Code</th>
+                            <th style="{{ $th }} text-align:left;">Branch</th>
+                            <th style="{{ $th }} text-align:right;">Opened</th>
+                            @foreach ($branchCols as $label)
+                                <th style="{{ $th }} text-align:right; white-space:normal; line-height:1.25;">{!! $label !!}</th>
+                            @endforeach
+                            <th style="{{ $th }} text-align:right; white-space:normal; line-height:1.25;">%<br>Non-compliant</th>
+                        </tr>
+
+                        @foreach ([...$b['rows'], $b['total']] as $row)
+                            @php
+                                $isTotal = $row['code'] === 'ALL';
+                                $band    = $bands[$row['band']] ?? null;
+                                $rowBg   = $isTotal ? '#E8F4FB' : ($loop->even ? '#FAFAFA' : '#ffffff');
+                                $cell    = $td . ($isTotal ? ' border-top:2px solid #005B82; color:#005B82;' : '');
+                            @endphp
+                            <tr style="background:{{ $rowBg }};">
+                                <td style="{{ $cell }} white-space:nowrap;">{{ $isTotal ? '' : $row['code'] }}</td>
+                                <td style="{{ $cell }}">{{ $row['name'] }}</td>
+                                <td style="{{ $cell }} text-align:right;">{{ number_format($row['opened']) }}</td>
+                                @foreach (array_keys($branchCols) as $key)
+                                    @php $n = $row['counts'][$key]; @endphp
+                                    <td style="{{ $cell }} text-align:right; {{ $n === 0 ? 'color:#C4C4C4;' : '' }}">{{ number_format($n) }}</td>
+                                @endforeach
+                                <td style="{{ $cell }} text-align:right; white-space:nowrap;">
+                                    <span style="display:inline-block; min-width:44px; padding:2px 7px; border-radius:6px; font-size:{{ $isTotal ? 13 : 12 }}px;
+                                                 background:{{ $band['bg'] ?? '#F5F5F5' }}; color:{{ $band['fg'] ?? '#979797' }};">{{ $pctText($row['pct']) }}</span>
+                                    <br><span style="font-size:10px; color:#979797;">{{ number_format($row['problems']) }} of {{ number_format($row['opened']) }}</span>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </table>
                 @endif
-            </table>
+            @endforeach
+
+            <div style="{{ $font }} font-size:11px; color:#646464; margin:0 0 20px;">
+                % Non-compliant = accounts with at least one issue ÷ accounts opened.
+                <span style="display:inline-block; padding:1px 6px; border-radius:4px; background:{{ $bands['green']['bg'] }}; color:{{ $bands['green']['fg'] }};">under {{ $greenBelow }}%</span>
+                <span style="display:inline-block; padding:1px 6px; border-radius:4px; background:{{ $bands['amber']['bg'] }}; color:{{ $bands['amber']['fg'] }};">{{ $greenBelow }}–{{ $amberUpto }}%</span>
+                <span style="display:inline-block; padding:1px 6px; border-radius:4px; background:{{ $bands['red']['bg'] }}; color:{{ $bands['red']['fg'] }};">over {{ $amberUpto }}%</span>
+                · Other = No CIF, RM has no recognised segment, MIS code not mapped, or account segment differs from customer segment.
+            </div>
 
             {{-- PROBLEM ACCOUNTS (LAST 7 DAYS) --}}
             {!! $section('Problem accounts, last 7 days', $week->count() > $topLimit

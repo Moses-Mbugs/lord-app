@@ -33,37 +33,7 @@ class GroupMoversService
 
     private function branchDisplayName(string $branchCode): string
     {
-        $b = strtoupper(trim($branchCode));
-
-        if (preg_match('/^P(\d{1,2})$/', $b, $m)) {
-            $b = 'P' . str_pad($m[1], 2, '0', STR_PAD_LEFT);
-        }
-
-        return match ($b) {
-            'P01' => 'P01-TOWERS',
-            'P02' => 'P02-MOMBASA MOI AVENUE',
-            'P03' => 'P03-PLAZA',
-            'P04' => 'P04-WESTMINSTER',
-            'P06' => 'P06-THIKA',
-            'P07' => 'P07-ELDORET',
-            'P08' => 'P08-KISUMU',
-            'P09' => 'P09-KISII',
-            'P11' => 'P11-INDUSTRIAL AREA',
-            'P12' => 'P12-KARATINA',
-            'P13' => 'P13-WESTLANDS',
-            'P15' => 'P15-NAKURU',
-            'P17' => 'P17-NYERI',
-            'P22' => 'P22-UPPER HILL',
-            'P23' => 'P23-VALLEY ARCADE',
-            'P24' => 'P24-KAREN',
-            'P25' => 'P25-NYALI',
-            'P30' => 'P30-FORTIS OFFICE PARK',
-            'P50' => 'P50-HEAD OFFICE',
-            '834' => 'Express Accounts',
-            '950' => 'Fingo Accounts',
-            'ALL' => 'TOTAL',
-            default => $b,
-        };
+        return BranchNames::label($branchCode);
     }
 
     public function buildBranchMovers(
